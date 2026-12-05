@@ -8,8 +8,8 @@ action = "train"
 
 restore_train = RestoreTrainConfig()
 restore_inference = RestoreInferenceConfig()
-prediction_train = PredictionTrainConfig()
-prediction_inference = PredictionInferenceConfig()
+prediction_train = PredictionTrainConfig(output_parameterization="v")
+prediction_inference = PredictionInferenceConfig(sampler="ddim", sampling_steps=40, weights="model")
 unconditional_train = TrainConfig()
 unconditional_inference = InferenceConfig()
 

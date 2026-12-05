@@ -6,8 +6,8 @@ from diffusionpack.main.check_prediction import check_prediction
 
 mode = "check"
 
-train_config = PredictionTrainConfig()
-inference_config = PredictionInferenceConfig()
+train_config = PredictionTrainConfig(output_parameterization="v")
+inference_config = PredictionInferenceConfig(sampler="ddim", sampling_steps=40, weights="model")
 
 
 valid_csv = None

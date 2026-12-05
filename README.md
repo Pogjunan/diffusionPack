@@ -144,6 +144,7 @@ train_config = PredictionTrainConfig(
     cadence_minutes=30, lead_minutes=30,
     value_min=0.0, value_max=1200.0,  # Example scaling bounds
     backbone="ddpm", model="light", base_channels=32,
+    output_parameterization="v",
     batch_size=1, epochs=30, output="runs/ssi",
 )
 valid_csv = "data/ssi/valid.csv"
@@ -159,42 +160,9 @@ inference_config = PredictionInferenceConfig(
 
 Run `python run_prediction.py` with `mode = "check"`, then `"train"`, then `"inference"`. The check verifies the temporal splits and a training batch; validation metrics are not calculated automatically. The example generates the 04:00 forecast from the five observations through 03:30. The output is saved as a `.npy` map. Change `sampling_steps` to 40 to use DDIM-40 without retraining.
 
+With `output_parameterization="v"`, PredictionUNet converts its v output to epsilon before the ordinary epsilon MSE and DDPM/DDIM sampling. Use `"epsilon"` for direct epsilon prediction and old epsilon checkpoints.
+
 The SCRD backbone uses its existing DDPM sampler; the DDIM settings above apply to the basic Prediction U-Net.
-
-### Prediction D: v parameterization with epsilon MSE
-
-Prediction also supports a U-Net that outputs `v`, converts it to epsilon, and
-uses ordinary, unweighted epsilon MSE. Select
-`PredictionTrainConfig(output_parameterization="v")`; the default `"epsilon"`
-keeps direct epsilon prediction. Both modes use the same conditional data path
-and DDPM/DDIM samplers.
-
-```python
-v_pred = model(noisy_future, gamma, history)
-eps_pred = (1 - gamma).sqrt() * noisy_future + gamma.sqrt() * v_pred
-loss = (eps_pred - injected_noise).square().mean()
-```
-
-Here `gamma` is broadcast over channels and pixels. The implementation performs
-the conversion in FP32 and uses the same sampled gamma as forward noising.
-It saves the output parameterization in the checkpoint, preventing an epsilon
-checkpoint from being silently resumed as D.
-
-After setting your existing dataset/model options in `run_prediction.py`, use:
-
-```bash
-python run_prediction_d.py check
-python run_prediction_d.py train
-python run_prediction_d.py inference --weights model
-python run_prediction_d.py inference --weights ema
-```
-
-The D launcher writes to `runs/prediction_d`, uses DDIM-40 with `eta=0` for
-inference, and saves raw and EMA forecasts separately. Its model/data/training
-settings come from `run_prediction.py`; it does not reproduce the full
-`defaultcode2` training configuration. See [the D implementation notes](PREDICTION_D.md)
-for checkpoint compatibility, output units, and verification limits, and the
-[short result report](PREDICTION_D_RESULT.md) for the observed improvement.
 
 ## Update
 

@@ -31,7 +31,6 @@ def prediction_settings(config):
         future_steps=config.future_steps,
         map_channels=config.map_channels,
     )
-    # Keep old epsilon model_config dictionaries compatible with resume.
     if parameterization == "v":
         settings["output_parameterization"] = "v"
     if config.channel_mult is not None:
@@ -44,20 +43,13 @@ def prediction_settings(config):
 
 
 def prediction_checkpoint_settings(checkpoint):
-    """Validate output meaning; parameter shapes cannot distinguish v from epsilon.
-
-    Old prediction checkpoints did not save these fields and always output epsilon.
-    Return copies so legacy normalization never rewrites the supplied checkpoint.
-    """
     settings = dict(checkpoint["model_config"])
     training = dict(checkpoint.get("training", {}))
     parameterization = settings.get("output_parameterization", "epsilon")
-    recorded = training.get("output_parameterization", "epsilon")
-    if parameterization not in ("epsilon", "v") or parameterization != recorded:
-        raise ValueError("Checkpoint model and training output_parameterization do not agree")
-    objective = training.get("loss_objective")
-    if objective not in (None, "epsilon_mse") or (parameterization == "v" and objective is None):
-        raise ValueError("Prediction D checkpoints must record loss_objective=epsilon_mse")
+    if parameterization != training.get("output_parameterization", "epsilon"):
+        raise ValueError("Checkpoint output parameterization mismatch")
+    if training.get("loss_objective", "epsilon_mse" if parameterization == "epsilon" else None) != "epsilon_mse":
+        raise ValueError("Expected epsilon_mse objective")
     if parameterization == "epsilon":
         settings.pop("output_parameterization", None)
     training.update(output_parameterization=parameterization, loss_objective="epsilon_mse")
@@ -122,7 +114,7 @@ def train_prediction(config):
         if config.backbone == "ddpm":
             saved_settings, previous = prediction_checkpoint_settings(checkpoint)
             if previous["output_parameterization"] != current["output_parameterization"]:
-                raise ValueError("Resume with the same output_parameterization; train D from a new initialization")
+                raise ValueError("Resume with the same output_parameterization")
             checkpoint = dict(checkpoint, model_config=saved_settings, training=previous)
     if config.backbone == "scrd":
         model = SCRDUNet(**settings).to(device)

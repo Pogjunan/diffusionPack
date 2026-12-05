@@ -20,6 +20,7 @@ from diffusionpack.main.prediction_data import ForecastDataset, inverse_scale
 from diffusionpack.main.train_prediction import train_prediction
 from diffusionpack.main.train_restore import train_restore
 from diffusionpack.prediction_config import PredictionInferenceConfig, PredictionTrainConfig
+from diffusionpack.prediction import prediction_loss, prediction_sample
 from diffusionpack.restore import restore_loss, restore_sample
 from diffusionpack.restore_config import RestoreInferenceConfig, RestoreTrainConfig
 
@@ -203,19 +204,29 @@ def short_schedule(monkeypatch):
     monkeypatch.setattr(train, 'ddpm_schedule', (4, betas[0].item(), betas[-1].item()))
 
 
-def test_prediction_train_resume_inference(tmp_path, short_schedule):
+@pytest.mark.parametrize("parameterization", ["epsilon", "v"])
+def test_prediction_train_resume_inference(tmp_path, short_schedule, parameterization):
     csv_path = write_csv(tmp_path / 'train', range(8))
     inference_csv_path = write_csv(tmp_path / 'inference', range(3))
     options = dict(csv_path=str(csv_path), resolution=8, base_channels=32,
                    channel_mult=(1, 2), history_steps=3, future_steps=3, map_channels=2,
                    history_lag_minutes=30, value_min=0, value_max=100,
                    batch_size=2, epochs=None, warmup_steps=0, device='cpu', amp=False,
-                   progress=False, output=str(tmp_path / 'run'))
+                   progress=False, output=str(tmp_path / 'run'), output_parameterization=parameterization)
     checkpoint = train_prediction(PredictionTrainConfig(steps=1, **options))
     state = train.load_checkpoint(checkpoint)
     assert state['step'] == 1
     assert state['model_config']['future_steps'] == 3
     assert state['training']['noise_conditioning'] == 'gamma_adagn'
+    assert state['training']['output_parameterization'] == parameterization
+    assert state['training']['loss_objective'] == 'epsilon_mse'
+    with pytest.raises(ValueError, match='same output_parameterization'):
+        train_prediction(PredictionTrainConfig(steps=2, resume=str(checkpoint), **dict(
+            options, output_parameterization='epsilon' if parameterization == 'v' else 'v')))
+    if parameterization == 'epsilon':
+        state['training'].pop('output_parameterization')
+        state['training'].pop('loss_objective')
+        torch.save(state, checkpoint)
     checkpoint = train_prediction(PredictionTrainConfig(steps=2, resume=str(checkpoint), **options))
     assert train.load_checkpoint(checkpoint)['step'] == 2
     output = tmp_path / 'output'
@@ -229,6 +240,18 @@ def test_prediction_train_resume_inference(tmp_path, short_schedule):
         assert valid == (pd.Timestamp(origin) + timedelta(minutes=30 * (i % 3 + 1))).isoformat()
         grid = np.load(output / path)
         assert grid.shape == (2, 8, 8) and np.isfinite(grid).all()
+    if parameterization == 'v':
+        records = infer_prediction(PredictionInferenceConfig(
+            checkpoint=str(checkpoint), csv_path=str(inference_csv_path), output=str(output / 'raw'),
+            origin_time='2026-01-01T01:30:00Z', device='cpu', progress=False,
+            weights='model', sampler='ddim', sampling_steps=4))
+        assert len(records) == 3
+        state = train.load_checkpoint(checkpoint)
+        state['training']['output_parameterization'] = 'epsilon'
+        invalid = tmp_path / 'invalid.pt'
+        torch.save(state, invalid)
+        with pytest.raises(ValueError, match='parameterization mismatch'):
+            infer_prediction(PredictionInferenceConfig(checkpoint=str(invalid), device='cpu'))
     with pytest.raises(ValueError, match='same model'):
         train_prediction(PredictionTrainConfig(steps=3, resume=str(checkpoint), **dict(options, future_steps=2)))
 
@@ -272,3 +295,72 @@ def test_old_conditional_checkpoint_rejected(tmp_path, task, config, run):
     torch.save({'ddpm_schedule': train.ddpm_schedule, 'training': {'task': task}}, path)
     with pytest.raises(ValueError, match='Retrain old conditional checkpoints'):
         run(config(checkpoint=str(path), device='cpu'))
+
+
+@pytest.mark.parametrize("dtype", [torch.float32, torch.float64, torch.bfloat16, torch.float16])
+def test_v_output_conversion(monkeypatch, dtype):
+    model = PredictionUNet(resolution=8, base_channels=32, channel_mult=(1, 2),
+                           history_steps=5, future_steps=4, output_parameterization="v")
+    gamma = diffusion.alpha_bars[[0, 500, 999]].to(torch.float64 if dtype == torch.float64 else torch.float32)
+    noisy = torch.randn(3, 4, 8, 8, dtype=gamma.dtype)
+    history = torch.randn(3, 5, 8, 8, dtype=gamma.dtype)
+    v = torch.randn_like(noisy).to(dtype)
+    monkeypatch.setattr(RestoreUNet, 'forward', lambda self, x, g, c: v)
+    a = gamma.sqrt()[:, None, None, None]
+    s = (1 - gamma).sqrt()[:, None, None, None]
+    expected = s * noisy + a * v
+    actual = model(noisy, gamma, history)
+    assert actual.dtype == gamma.dtype
+    torch.testing.assert_close(actual, expected, atol=0, rtol=0)
+    with pytest.raises(ValueError):
+        PredictionUNet(output_parameterization='invalid')
+
+
+def test_v_epsilon_loss_and_gradient(monkeypatch):
+    model = PredictionUNet(resolution=8, base_channels=32, channel_mult=(1, 2),
+                           history_steps=5, future_steps=4, output_parameterization="v")
+    target = torch.rand(3, 4, 8, 8) * 2 - 1
+    history = torch.randn(3, 5, 8, 8)
+    noise = torch.randn_like(target)
+    t = torch.tensor([0, 500, 999])
+    gamma = torch.lerp(diffusion.alpha_bars[t].float(), diffusion.alpha_bars_prev[t].float(), 0.4)
+    a = gamma.sqrt()[:, None, None, None]
+    s = (1 - gamma).sqrt()[:, None, None, None]
+    v = torch.nn.Parameter(a * noise - s * target + 0.1)
+    monkeypatch.setattr(torch, 'randint', lambda *args, **kwargs: t)
+    monkeypatch.setattr(torch, 'rand_like', lambda x: torch.full_like(x, 0.4))
+    monkeypatch.setattr(torch, 'randn_like', lambda x: noise)
+
+    def raw_v(self, x, g, c):
+        assert c is history
+        torch.testing.assert_close(g, gamma)
+        torch.testing.assert_close(x, a * target + s * noise)
+        return v
+
+    monkeypatch.setattr(RestoreUNet, 'forward', raw_v)
+    loss = prediction_loss(model, target, history)
+    torch.testing.assert_close(loss, 0.01 * gamma.mean())
+    loss.backward()
+    expected = 0.2 * gamma[:, None, None, None].expand_as(v) / v.numel()
+    torch.testing.assert_close(v.grad, expected, atol=1e-10, rtol=3e-3)
+
+
+@pytest.mark.parametrize("sampler,steps", [("ddpm", None), ("ddim", 40)])
+def test_v_prediction_oracle(monkeypatch, sampler, steps):
+    model = PredictionUNet(resolution=8, base_channels=32, channel_mult=(1, 2),
+                           history_steps=5, future_steps=4, output_parameterization="v")
+    target = torch.rand(2, 4, 8, 8) * 2 - 1
+    history = torch.randn(2, 5, 8, 8)
+    seen = []
+
+    def raw_v(self, x, gamma, condition):
+        assert condition is history
+        seen.append(gamma.clone())
+        g = gamma[:, None, None, None]
+        return (g.sqrt() * x - target) / (1 - g).sqrt()
+
+    monkeypatch.setattr(RestoreUNet, 'forward', raw_v)
+    actual = prediction_sample(model, history, sampler=sampler, sampling_steps=steps)
+    torch.testing.assert_close(actual, target, atol=3e-6, rtol=3e-6)
+    indices = torch.arange(999, -1, -1) if steps is None else torch.linspace(999, 0, steps, dtype=torch.float64).round().long()
+    torch.testing.assert_close(torch.stack(seen), diffusion.alpha_bars[indices].float()[:, None].expand(-1, 2))
