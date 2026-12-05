@@ -9,7 +9,12 @@ from .train import load_checkpoint, model_settings, start_training, train_batche
 
 
 def prediction_settings(config):
+    parameterization = getattr(config, "output_parameterization", "epsilon")
+    if parameterization not in ("epsilon", "v"):
+        raise ValueError("output_parameterization must be epsilon or v")
     if config.backbone == "scrd":
+        if parameterization != "epsilon":
+            raise ValueError("D parameterization is supported by the ddpm prediction backbone, not SCRD")
         return dict(resolution=config.resolution, history_steps=config.history_steps,
                     future_steps=config.future_steps, map_channels=config.map_channels,
                     widths=tuple(config.scrd_widths), window=config.scrd_window,
@@ -26,6 +31,9 @@ def prediction_settings(config):
         future_steps=config.future_steps,
         map_channels=config.map_channels,
     )
+    # Keep old epsilon model_config dictionaries compatible with resume.
+    if parameterization == "v":
+        settings["output_parameterization"] = "v"
     if config.channel_mult is not None:
         settings["channel_mult"] = tuple(config.channel_mult)
     if config.resolution >= 16:
@@ -33,6 +41,27 @@ def prediction_settings(config):
         if 16 not in resolutions:
             raise ValueError("channel_mult must include a 16x16 resolution level")
     return settings
+
+
+def prediction_checkpoint_settings(checkpoint):
+    """Validate output meaning; parameter shapes cannot distinguish v from epsilon.
+
+    Old prediction checkpoints did not save these fields and always output epsilon.
+    Return copies so legacy normalization never rewrites the supplied checkpoint.
+    """
+    settings = dict(checkpoint["model_config"])
+    training = dict(checkpoint.get("training", {}))
+    parameterization = settings.get("output_parameterization", "epsilon")
+    recorded = training.get("output_parameterization", "epsilon")
+    if parameterization not in ("epsilon", "v") or parameterization != recorded:
+        raise ValueError("Checkpoint model and training output_parameterization do not agree")
+    objective = training.get("loss_objective")
+    if objective not in (None, "epsilon_mse") or (parameterization == "v" and objective is None):
+        raise ValueError("Prediction D checkpoints must record loss_objective=epsilon_mse")
+    if parameterization == "epsilon":
+        settings.pop("output_parameterization", None)
+    training.update(output_parameterization=parameterization, loss_objective="epsilon_mse")
+    return settings, training
 
 
 def prediction_dataset(config):
@@ -78,6 +107,9 @@ def train_prediction(config):
     if config.backbone == "scrd":
         current.update(backbone="scrd", noise_conditioning="scrd_timestep",
                        prediction_target="residual", reverse_variance="beta")
+    else:
+        current.update(output_parameterization=settings.get("output_parameterization", "epsilon"),
+                       loss_objective="epsilon_mse")
     checkpoint = load_checkpoint(config.resume) if config.resume else None
     if checkpoint:
         previous = checkpoint.get("training", {})
@@ -87,6 +119,11 @@ def train_prediction(config):
             raise ValueError("Retrain old conditional checkpoints for the selected noise conditioning")
         if previous.get("target_csv") != current.get("target_csv"):
             raise ValueError("Resume with the same target CSV selection")
+        if config.backbone == "ddpm":
+            saved_settings, previous = prediction_checkpoint_settings(checkpoint)
+            if previous["output_parameterization"] != current["output_parameterization"]:
+                raise ValueError("Resume with the same output_parameterization; train D from a new initialization")
+            checkpoint = dict(checkpoint, model_config=saved_settings, training=previous)
     if config.backbone == "scrd":
         model = SCRDUNet(**settings).to(device)
         loss_function = scrd_prediction_loss

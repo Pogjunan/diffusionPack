@@ -38,6 +38,9 @@ class PredictionTrainConfig(Config):
     scrd_norm_groups = 32
     scrd_output_norm_groups = 8
     scrd_use_tcu = True
+    # Raw U-Net output. Both choices use ordinary epsilon MSE.
+    # "v" selects D: convert v to epsilon before computing the loss.
+    output_parameterization = "epsilon"
 
 
 class PredictionInferenceConfig(Config):

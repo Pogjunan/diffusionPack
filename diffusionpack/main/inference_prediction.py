@@ -11,6 +11,7 @@ from ..prediction import prediction_sample
 from ..scrd.prediction import scrd_prediction_sample
 from .prediction_data import ForecastDataset, inverse_scale
 from .train import choose_device, load_checkpoint
+from .train_prediction import prediction_checkpoint_settings
 
 
 @torch.inference_mode()
@@ -29,6 +30,7 @@ def infer_prediction(config):
         expected = dict(noise_conditioning="scrd_timestep", prediction_target="residual", reverse_variance="beta")
         if any(training.get(key) != value for key, value in expected.items()):
             raise ValueError("SCRD checkpoint must use integer time, residual targets and core beta variance")
+        settings = saved["model_config"]
         model_class = SCRDUNet
         sample_function = scrd_prediction_sample
     else:
@@ -36,10 +38,10 @@ def infer_prediction(config):
             raise ValueError("Unknown prediction backbone in checkpoint")
         if training.get("noise_conditioning") != "gamma_adagn":
             raise ValueError("Retrain old conditional checkpoints for gamma conditioning and AdaGN")
+        settings, training = prediction_checkpoint_settings(saved)
         model_class = PredictionUNet
         sample_function = prediction_sample
         sampling_options.update(sampler=config.sampler, sampling_steps=config.sampling_steps, eta=config.eta)
-    settings = saved["model_config"]
     model = model_class(**settings).to(device)
     model.load_state_dict(saved[config.weights])
     model.eval()
