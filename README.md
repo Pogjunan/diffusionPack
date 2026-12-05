@@ -117,7 +117,7 @@ restore_inference = RestoreInferenceConfig(
 
 Run `python run.py` with `action = "train"`, then `action = "inference"`. Compare the restored images with `data/restore/test/target/`; use `valid/condition/` and `valid/target/` for validation separately.
 
-### 3. Solar irradiance forecasting (DDIM-50)
+### 3. Solar irradiance forecasting (DDIM-40)
 
 Predict one 512 × 512 SSI map 30 minutes ahead from five past maps. Save the original numerical grids as `.npy` files and prepare chronological `train.csv`, `valid.csv`, and `test.csv` splits under `data/ssi/`. Each CSV lists observation time, grid path (relative to the CSV), and availability time. For example, six consecutive rows of `test.csv` could be:
 
@@ -153,14 +153,31 @@ test_csv = "data/ssi/test.csv"
 inference_config = PredictionInferenceConfig(
     checkpoint="runs/ssi/latest.pt", csv_path=test_csv,
     origin_time="2021-02-19T03:30:00Z",
-    sampler="ddim", sampling_steps=50, eta=0.0,
+    sampler="ddim", sampling_steps=40, eta=0.0, weights="model",
     output="runs/ssi/forecasts",
 )
 ```
 
-Run `python run_prediction.py` with `mode = "check"`, then `"train"`, then `"inference"`. The check verifies the temporal splits and a training batch; validation metrics are not calculated automatically. The example generates the 04:00 forecast from the five observations through 03:30. The output is saved as a `.npy` map. Change `sampling_steps` to 40 to use DDIM-40 without retraining.
+Run `python run_prediction.py` with `mode = "check"`, then `"train"`, then `"inference"`. The check verifies the temporal splits and a training batch; validation metrics are not calculated automatically. The example generates the 04:00 forecast from the five observations through 03:30. The output is saved as a `.npy` map.
 
-With `output_parameterization="v"`, PredictionUNet converts its v output to epsilon before the ordinary epsilon MSE and DDPM/DDIM sampling. Use `"epsilon"` for direct epsilon prediction and old epsilon checkpoints.
+With `output_parameterization="v"`, the model returns a noise prediction using an input skip connection and noise-level-dependent output scaling:
+
+```python
+eps_pred = (1 - gamma).sqrt() * noisy_future + gamma.sqrt() * prediction
+```
+
+Here `gamma` is the cumulative alpha. The loss is ordinary epsilon MSE, and the DDPM/DDIM sampling equations are unchanged. This output formulation is mathematically equivalent to v-parameterization. Use `"epsilon"` for direct epsilon prediction and old epsilon checkpoints.
+
+The following forecasts were generated in the 512 × 512 SSI experiment (`defaultcode2`, epoch 10) using the same noise prediction formulation, rather than the example model configuration above. Five observed maps are followed by the 30-minute target and prediction.
+
+![SSI forecasting results on ten validation cases](examples/prediction/validation10.png)
+
+| Method | Validation MSE |
+| --- | ---: |
+| Persistence | 0.077561 |
+| Conditional diffusion (DDIM-40) | 0.070684 |
+
+Ten fixed validation cases, one draw per case (seed 123), model weights, MSE in [-1, 1] without clipping. The forecasts are pixelwise identical to those of the previous D implementation, with no retraining. The mean MSE is 8.87% lower than persistence.
 
 The SCRD backbone uses its existing DDPM sampler; the DDIM settings above apply to the basic Prediction U-Net.
 
@@ -183,7 +200,7 @@ git pull
 - **DDPM** — [Paper](https://arxiv.org/abs/2006.11239) · [Diffusion equations in TensorFlow](https://github.com/hojonathanho/diffusion/blob/1e0dceb3b3495bbe19116a5e1b3596cd0706c543/diffusion_tf/diffusion_utils_2.py) · [U-Net](https://github.com/hojonathanho/diffusion/blob/1e0dceb3b3495bbe19116a5e1b3596cd0706c543/diffusion_tf/models/unet.py)
 - **DDIM** — [Paper](https://arxiv.org/abs/2010.02502) · [Author code](https://github.com/ermongroup/ddim) · [Sampler](diffusionpack/ddim.py)
 - **Restoration** — [Palette](https://arxiv.org/abs/2111.05826) · [SR3](https://arxiv.org/abs/2104.07636) · [AdaGN](https://arxiv.org/abs/2105.05233) · [Independent PyTorch implementation](https://github.com/Janspiry/Palette-Image-to-Image-Diffusion-Models)
-- **Prediction** — [MCVD](https://arxiv.org/abs/2205.09853)
+- **Prediction** — [MCVD](https://arxiv.org/abs/2205.09853) · [v-parameterization](https://arxiv.org/abs/2202.00512)
 - **Drifting Models** — [Paper](https://arxiv.org/abs/2602.04770)
 
 ### Application Example: SCRD
