@@ -117,69 +117,28 @@ restore_inference = RestoreInferenceConfig(
 
 Run `python run.py` with `action = "train"`, then `action = "inference"`. Compare the restored images with `data/restore/test/target/`; use `valid/condition/` and `valid/target/` for validation separately.
 
-### 3. Solar irradiance forecasting (DDIM-40)
+### 3. Conditional forecasting — Prediction D (DDIM-40)
 
-Predict one 512 × 512 SSI map 30 minutes ahead from five past maps. Save the original numerical grids as `.npy` files and prepare chronological `train.csv`, `valid.csv`, and `test.csv` splits under `data/ssi/`. Each CSV lists observation time, grid path (relative to the CSV), and availability time. For example, six consecutive rows of `test.csv` could be:
+Prediction D forecasts one 512 × 512 surface solar irradiance (SSI) map 30 minutes ahead from five past maps. The original SSI data and split lists are not distributed. The public [`ForecastDataset`](diffusionpack/main/prediction_data.py) is a separate, generic CSV-based interface, **not** the data format used in the experiments.
 
-```csv
-timestamp,path,available_at
-2021-02-19T01:30:00Z,maps/0130.npy,2021-02-19T01:30:00Z
-2021-02-19T02:00:00Z,maps/0200.npy,2021-02-19T02:00:00Z
-2021-02-19T02:30:00Z,maps/0230.npy,2021-02-19T02:30:00Z
-2021-02-19T03:00:00Z,maps/0300.npy,2021-02-19T03:00:00Z
-2021-02-19T03:30:00Z,maps/0330.npy,2021-02-19T03:30:00Z
-2021-02-19T04:00:00Z,maps/0400.npy,2021-02-19T04:00:00Z
-```
-
-Use actual timestamps, availability times and physical scaling bounds for your dataset. Customize [prediction_data.py](diffusionpack/main/prediction_data.py) and [prediction_unet.py](diffusionpack/backbone/prediction_unet.py) for a different forecasting task.
-
-In [run_prediction.py](run_prediction.py):
-
-```python
-mode = "check"
-
-train_config = PredictionTrainConfig(
-    csv_path="data/ssi/train.csv", resolution=512,
-    history_steps=5, future_steps=1, map_channels=1,
-    cadence_minutes=30, lead_minutes=30,
-    value_min=0.0, value_max=1200.0,  # Example scaling bounds
-    backbone="ddpm", model="light", base_channels=32,
-    output_parameterization="v",
-    batch_size=1, epochs=30, output="runs/ssi",
-)
-valid_csv = "data/ssi/valid.csv"
-test_csv = "data/ssi/test.csv"
-
-inference_config = PredictionInferenceConfig(
-    checkpoint="runs/ssi/latest.pt", csv_path=test_csv,
-    origin_time="2021-02-19T03:30:00Z",
-    sampler="ddim", sampling_steps=40, eta=0.0, weights="model",
-    output="runs/ssi/forecasts",
-)
-```
-
-Run `python run_prediction.py` with `mode = "check"`, then `"train"`, then `"inference"`. The check verifies the temporal splits and a training batch; validation metrics are not calculated automatically. The example generates the 04:00 forecast from the five observations through 03:30. The output is saved as a `.npy` map.
-
-With `output_parameterization="v"`, the model returns a noise prediction using an input skip connection and noise-level-dependent output scaling:
+The network converts its intermediate output to a noise estimate:
 
 ```python
 eps_pred = (1 - gamma).sqrt() * noisy_future + gamma.sqrt() * prediction
 ```
 
-Here `gamma` is the cumulative alpha. The loss is ordinary epsilon MSE, and the DDPM/DDIM sampling equations are unchanged. This output formulation is mathematically equivalent to v-parameterization. Use `"epsilon"` for direct epsilon prediction and old epsilon checkpoints.
+Here `gamma` is the cumulative alpha. Training uses ordinary epsilon MSE; the DDPM/DDIM sampling equations are unchanged. This formulation is mathematically equivalent to v-parameterization.
 
-The following forecasts were generated in the 512 × 512 SSI experiment (`defaultcode2`, epoch 10) using the same noise prediction formulation, rather than the example model configuration above. Five observed maps are followed by the 30-minute target and prediction.
+The results below were obtained with the separate `defaultcode2` experiment (epoch 10, DDIM-40), not by running the package's example configuration.
 
-![SSI forecasting results on ten validation cases](examples/prediction/validation10.png)
+![Prediction D: ten SSI validation cases](examples/prediction/validation10.png)
 
-| Method | Validation MSE |
+| Method | Validation MSE ↓ |
 | --- | ---: |
 | Persistence | 0.077561 |
-| Conditional diffusion (DDIM-40) | 0.070684 |
+| Prediction D (DDIM-40) | **0.070684** |
 
-Ten fixed validation cases, one draw per case (seed 123), model weights, MSE in [-1, 1] without clipping. The forecasts are pixelwise identical to those of the previous D implementation, with no retraining. The mean MSE is 8.87% lower than persistence.
-
-The SCRD backbone uses its existing DDPM sampler; the DDIM settings above apply to the basic Prediction U-Net.
+Ten fixed validation cases, one sample each (seed 123), raw model weights, MSE in [-1, 1] without clipping. These results refer to the previous SSI experiment, not a new training run.
 
 ## Update
 
