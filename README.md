@@ -162,9 +162,22 @@ git pull
 - **Prediction** — [MCVD](https://arxiv.org/abs/2205.09853) · [v-parameterization](https://arxiv.org/abs/2202.00512)
 - **Drifting Models** — [Paper](https://arxiv.org/abs/2602.04770)
 
-### Research Context: SM-Diff and SCRD
+### Research Results: SM-Diff and SCRD
 
-**SM-Diff (separate research).** We forecast 512 × 512 satellite-derived surface solar irradiance (SSI) maps at 30, 60, 90, and 120 min from five past maps. SM-Diff uses recent temporal changes to spatially modulate the noise schedule, followed by optional residual refinement and ensemble averaging. In the manuscript's test results, the unmodulated diffusion baseline achieved FID **34.71 / 36.60 / 36.55 / 50.40** across the four lead times, and refined single-sample **SM-Diff*** achieved **22.52 / 37.23 / 53.51 / 79.58**. The eight-sample **SM-Diff** ensemble reduced MSE to **0.0233 / 0.0338 / 0.0447 / 0.0486**, with higher FID than its single-sample counterpart. These are results of the separate SM-Diff study, not of the Prediction example above.
+**SM-Diff — SSI forecasting.** Representative test predictions from the SM-Diff manuscript:
+
+![SM-Diff forecast comparison with ground truth and AC U-Net at 30, 60, 90, and 120 minutes](examples/sm_diff/Figure2.png)
+
+*Ground truth (GT), AC U-Net, SM-Diff* (single prediction), and SM-Diff (8-sample ensemble); October 23, 2023 and June 29, 2022.*
+
+| Lead | SM-Diff* MSE ↓ | SM-Diff* FID ↓ | SM-Diff (K=8) MSE ↓ | SM-Diff (K=8) FID ↓ |
+| --- | ---: | ---: | ---: | ---: |
+| +30 min | 0.0303 | **22.52** | **0.0233** | 51.68 |
+| +60 min | 0.0442 | **37.23** | **0.0338** | 97.90 |
+| +90 min | 0.0565 | **53.51** | **0.0447** | 129.38 |
+| +120 min | 0.0708 | **79.58** | **0.0486** | 174.27 |
+
+*Test results from the manuscript (Table I). SM-Diff* denotes one prediction with refinement; SM-Diff averages 8 predictions. Ensembling lowers MSE but raises FID relative to single-sample predictions. These are separate from the Prediction D validation example above. SM-Diff source code and original SSI data are not released.*
 
 **SCRD** ([Li et al., 2024](https://doi.org/10.1109/LGRS.2024.3486112)) — [Source code](diffusionpack/scrd/) (work in progress). Prediction results: **-** · FID: **-**.
 
