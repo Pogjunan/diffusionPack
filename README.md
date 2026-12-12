@@ -2,7 +2,7 @@
 
 ## Abstract
 
-diffusionPack is a PyTorch package for developing and studying diffusion-based generative models. It implements Denoising Diffusion Probabilistic Models (DDPM) and DDIM sampling, and aims to provide reusable implementations for unconditional and conditional generation, reducing the need to rebuild baselines for each research project. Later work will cover [Drifting Models](https://arxiv.org/abs/2602.04770).
+diffusionPack is a PyTorch package for developing and studying diffusion-based generative models. It implements Denoising Diffusion Probabilistic Models (DDPM) and DDIM sampling, and aims to provide reusable implementations for unconditional and conditional generation, reducing the need to rebuild baselines for each research project. A small [Drifting Models](https://arxiv.org/abs/2602.04770) baseline is also included.
 
 ## Implementation Principles
 
@@ -29,7 +29,7 @@ I have verified the current diffusion implementations against these mathematical
 
 All three tasks support DDPM and DDIM sampling. The SCRD backbone currently uses DDPM only.
 
-*Planned: Drifting Models.*
+*Drifting Models: 32x32 PyTorch baseline (see below).*
 
 The following samples were generated using the light DDPM model on an NVIDIA RTX 3060.
 
@@ -170,3 +170,43 @@ Appendix B of DDPM uses four U-Net resolution levels for 32 × 32 images and six
 | 1024 × 1024 | 7 | 1024 → 512 → 256 → 128 → 64 → 32 → 16 |
 
 The depth and channel widths can be changed using `channel_mult` when constructing the U-Net.
+
+## Drifting Models (32x32 PyTorch research baseline)
+
+This is a small **class-conditional** baseline for [Generative Modeling via Drifting](https://arxiv.org/abs/2602.04770).
+It generates 32x32 RGB images in pixel space. Its generator is a small DiT and the
+drifting loss is computed with the paper's normalized attraction/repulsion field,
+including self-masking, row/column softmax, and multiple temperatures. A
+ResNet-style masked autoencoder supplies frozen multiscale features during
+generator training. **No diffusion timestep, reverse sampler, or discriminator
+is used.**
+
+Edit [run.py](run.py) to use the same [DriftingConfig](diffusionpack/drifting/config.py)
+for all three actions:
+
+```python
+task = "drifting"
+action = "pretrain"  # then "train", then "inference"
+drifting_config = DriftingConfig(
+    dataset="cifar10", resolution=32, mae_steps=10000,
+    train_steps=30000, output="runs/drifting_cifar32",
+    mae_output="runs/drifting_mae",
+)
+```
+
+Run `python run.py` separately for each action. The CIFAR-10 training
+split is downloaded under `data/`. Checkpoints are written to
+`runs/drifting_mae/latest.pt` and `runs/drifting_cifar32/latest.pt`;
+inference saves `runs/drifting_cifar32/samples.png`. For labeled folders,
+set `dataset="folder"` and `data_root` to a directory with one subdirectory
+per class. Generation is one generator forward per sample; the feature
+encoder is needed only for training.
+
+**Reproduction scope.** This is not the paper's ImageNet-256 system:
+the DiT and MAE are smaller, and the original paper's full multiscale
+feature statistics, classifier fine-tuning, training-time guidance,
+VAE-latent mode, and large-scale training protocol are not included.
+The default schedule is a starting point, not a validated CIFAR-10
+quality result. See [drifting loss](diffusionpack/drifting/loss.py),
+[generator](diffusionpack/drifting/dit.py), and
+[training code](diffusionpack/drifting/runner.py).
