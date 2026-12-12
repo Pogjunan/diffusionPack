@@ -117,29 +117,6 @@ restore_inference = RestoreInferenceConfig(
 
 Run `python run.py` with `action = "train"`, then `action = "inference"`. Compare the restored images with `data/restore/test/target/`; use `valid/condition/` and `valid/target/` for validation separately.
 
-### 3. Conditional forecasting — Prediction D (DDIM-40)
-
-Prediction D forecasts one 512 × 512 surface solar irradiance (SSI) map 30 minutes ahead from five past maps. The original SSI data and split lists are not distributed. The public [`ForecastDataset`](diffusionpack/main/prediction_data.py) is a separate, generic CSV-based interface, **not** the data format used in the experiments.
-
-The network converts its intermediate output to a noise estimate:
-
-```python
-eps_pred = (1 - gamma).sqrt() * noisy_future + gamma.sqrt() * prediction
-```
-
-Here `gamma` is the cumulative alpha. Training uses ordinary epsilon MSE; the DDPM/DDIM sampling equations are unchanged. This formulation is mathematically equivalent to v-parameterization.
-
-The results below were obtained with the separate `defaultcode2` experiment (epoch 10, DDIM-40), not by running the package's example configuration.
-
-![Prediction D: ten SSI validation cases](examples/prediction/validation10.png)
-
-| Method | Validation MSE ↓ |
-| --- | ---: |
-| Persistence | 0.077561 |
-| Prediction D (DDIM-40) | **0.070684** |
-
-Ten fixed validation cases, one sample each (seed 123), raw model weights, MSE in [-1, 1] without clipping. These results refer to the previous SSI experiment, not a new training run.
-
 ## Update
 
 If the dependencies are already installed, update only diffusionPack:
@@ -177,7 +154,7 @@ Ground truth (GT), AC U-Net, `SM-Diff*` (single prediction), and SM-Diff (8-samp
 | +90 min | 0.0565 | **53.51** | **0.0447** | 129.38 |
 | +120 min | 0.0708 | **79.58** | **0.0486** | 174.27 |
 
-Test results from the manuscript (Table I). `SM-Diff*` denotes one prediction with refinement; SM-Diff averages 8 predictions. Ensembling lowers MSE but raises FID relative to single-sample predictions. These are separate from the Prediction D validation example above. SM-Diff source code and original SSI data are not released.
+Test results from the manuscript (Table I). `SM-Diff*` denotes one prediction with refinement; SM-Diff averages 8 predictions. Ensembling lowers MSE but raises FID relative to single-sample predictions. SM-Diff source code and original SSI data are not released.
 
 **SCRD** ([Li et al., 2024](https://doi.org/10.1109/LGRS.2024.3486112)) — [Source code](diffusionpack/scrd/) (work in progress). Prediction results: **-** · FID: **-**.
 
