@@ -203,23 +203,11 @@ git pull
 - **Prediction** — [MCVD](https://arxiv.org/abs/2205.09853) · [v-parameterization](https://arxiv.org/abs/2202.00512)
 - **Drifting Models** — [Paper](https://arxiv.org/abs/2602.04770)
 
-### Application Example: SCRD
+### Research Context: SM-Diff and SCRD
 
-[SCRD](https://doi.org/10.1109/LGRS.2024.3486112) — Li et al., *IEEE Geoscience and Remote Sensing Letters*, 2024.
+**SM-Diff (separate research).** We forecast 512 × 512 satellite-derived surface solar irradiance (SSI) maps at 30, 60, 90, and 120 min from five past maps. SM-Diff uses recent temporal changes to spatially modulate the noise schedule, followed by optional residual refinement and ensemble averaging. In the manuscript's test results, the unmodulated diffusion baseline achieved FID **34.71 / 36.60 / 36.55 / 50.40** across the four lead times, and refined single-sample **SM-Diff*** achieved **22.52 / 37.23 / 53.51 / 79.58**. The eight-sample **SM-Diff** ensemble reduced MSE to **0.0233 / 0.0338 / 0.0447 / 0.0486**, with higher FID than its single-sample counterpart. These are results of the separate SM-Diff study, not of the Prediction example above.
 
-I independently implemented SCRD for precipitation nowcasting and adapted it to forecasting 512 × 512 surface solar irradiance maps.
-
-*Figures will be added.*
-
-<!--
-![Original SCRD results](examples/scrd/paper_results.png)
-
-*Results from the original paper.*
-
-![SSI forecasting example](examples/scrd/ssi_example.png)
-
-*Five observed SSI maps and the 30-min target (GT). The SCRD panel is an illustrative mock-up, not a model output; it will be replaced with experimental results.*
--->
+**SCRD** ([Li et al., 2024](https://doi.org/10.1109/LGRS.2024.3486112)) predicts future changes using residual diffusion, spatiotemporal cues (STCG), and shifted-window cross-interaction (SWCI). We independently adapted SCRD to the SSI task as a prior-work comparison. The manuscript's adapted SCRD baseline reported **MSE 0.0500 / FID 181.65** at 30 min and **MSE 0.1355 / FID 294.38** at 120 min. Later SCRD-D experiments are distinct from that baseline.
 
 ## Discussion: Image Resolution
 
