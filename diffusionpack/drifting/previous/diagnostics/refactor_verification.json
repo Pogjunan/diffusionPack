@@ -1,0 +1,25 @@
+{
+  "source": "Drifting_PyTorch_Reproduction_CIFAR32.zip",
+  "pytest": "9 passed in 10.61s",
+  "cpu_regression": {
+    "old_vs_new_mae_2_steps": "exact equality",
+    "old_2_steps_then_new_2_steps_vs_old_continuous_4_steps": "exact equality",
+    "compared": [
+      "model",
+      "ema",
+      "optimizer",
+      "torch_rng",
+      "references"
+    ],
+    "synthetic_image_size": 16,
+    "convnext": false,
+    "one_step_inference": true
+  },
+  "not_verified": [
+    "L40S training",
+    "real pretrained ConvNeXt",
+    "FID",
+    "new full toy run"
+  ],
+  "code_style": "No Python comments or docstrings"
+}

@@ -1,0 +1,4 @@
+{"step": 0, "sliced_wasserstein_1": 0.48060142993927, "checkerboard_fraction": 0.412353515625, "occupied_target_cells": 1, "rms": 0.06400999426841736}
+{"step": 100, "sliced_wasserstein_1": 0.4839119613170624, "checkerboard_fraction": 0.605712890625, "occupied_target_cells": 2, "rms": 0.00807398371398449}
+{"step": 500, "sliced_wasserstein_1": 0.484805703163147, "checkerboard_fraction": 0.15576171875, "occupied_target_cells": 2, "rms": 0.015685519203543663}
+{"step": 1000, "sliced_wasserstein_1": 0.48635879158973694, "checkerboard_fraction": 0.928466796875, "occupied_target_cells": 2, "rms": 0.008943077176809311}

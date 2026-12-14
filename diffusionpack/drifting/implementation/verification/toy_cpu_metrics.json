@@ -1,0 +1,45 @@
+{
+  "config": {
+    "temperature": 0.05,
+    "steps": 500,
+    "batch_size": 256,
+    "hidden_size": 256,
+    "noise_dim": 32,
+    "learning_rate": 0.001,
+    "seed": 42,
+    "device": "cpu",
+    "output": "/mnt/data/drifting_study_verification_run"
+  },
+  "parameters": 140546,
+  "torch_version": "2.10.0+cpu",
+  "seconds": 2.6279744170001322,
+  "reference": {
+    "sliced_wasserstein_1": 0.012877440080046654,
+    "checkerboard_fraction": 0.852294921875,
+    "occupied_target_cells": 8,
+    "rms": 0.5785537362098694
+  },
+  "history": [
+    {
+      "step": 0,
+      "sliced_wasserstein_1": 0.4800828993320465,
+      "checkerboard_fraction": 0.5810546875,
+      "occupied_target_cells": 2,
+      "rms": 0.015276007354259491
+    },
+    {
+      "step": 100,
+      "sliced_wasserstein_1": 0.10889317840337753,
+      "checkerboard_fraction": 0.452880859375,
+      "occupied_target_cells": 8,
+      "rms": 0.48745450377464294
+    },
+    {
+      "step": 500,
+      "sliced_wasserstein_1": 0.03922346234321594,
+      "checkerboard_fraction": 0.53076171875,
+      "occupied_target_cells": 8,
+      "rms": 0.5563042759895325
+    }
+  ]
+}

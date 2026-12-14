@@ -1,0 +1,66 @@
+{
+  "config": {
+    "field": "demo",
+    "steps": 2000,
+    "batch_size": 256,
+    "hidden_size": 128,
+    "noise_dim": 32,
+    "learning_rate": 0.001,
+    "seed": 42,
+    "device": "cpu",
+    "output": "/mnt/data/drifting_checkerboard_demo2000_seed42"
+  },
+  "parameters": 37506,
+  "torch_version": "2.10.0+cpu",
+  "seconds": 17.991027738999946,
+  "reference": {
+    "sliced_wasserstein_1": 0.012877440080046654,
+    "checkerboard_fraction": 0.852294921875,
+    "occupied_target_cells": 8,
+    "rms": 0.5785537362098694
+  },
+  "history": [
+    {
+      "step": 0,
+      "sliced_wasserstein_1": 0.48060142993927,
+      "checkerboard_fraction": 0.412353515625,
+      "occupied_target_cells": 1,
+      "rms": 0.06400999426841736
+    },
+    {
+      "step": 100,
+      "sliced_wasserstein_1": 0.06606967002153397,
+      "checkerboard_fraction": 0.418212890625,
+      "occupied_target_cells": 8,
+      "rms": 0.6026511788368225
+    },
+    {
+      "step": 500,
+      "sliced_wasserstein_1": 0.04531937092542648,
+      "checkerboard_fraction": 0.509521484375,
+      "occupied_target_cells": 8,
+      "rms": 0.5711783170700073
+    },
+    {
+      "step": 1000,
+      "sliced_wasserstein_1": 0.050015758723020554,
+      "checkerboard_fraction": 0.5498046875,
+      "occupied_target_cells": 8,
+      "rms": 0.5680842399597168
+    },
+    {
+      "step": 1500,
+      "sliced_wasserstein_1": 0.0512222945690155,
+      "checkerboard_fraction": 0.596435546875,
+      "occupied_target_cells": 8,
+      "rms": 0.5564836859703064
+    },
+    {
+      "step": 2000,
+      "sliced_wasserstein_1": 0.03390990197658539,
+      "checkerboard_fraction": 0.635009765625,
+      "occupied_target_cells": 8,
+      "rms": 0.5612756609916687
+    }
+  ]
+}
