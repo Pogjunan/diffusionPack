@@ -1,6 +1,7 @@
 from diffusionpack.config import InferenceConfig, TrainConfig
 from diffusionpack.prediction_config import PredictionInferenceConfig, PredictionTrainConfig
 from diffusionpack.restore_config import RestoreInferenceConfig, RestoreTrainConfig
+from diffusionpack.drifting.config import DriftingConfig
 
 
 task = "restore"
@@ -12,9 +13,13 @@ prediction_train = PredictionTrainConfig(output_parameterization="v")
 prediction_inference = PredictionInferenceConfig(sampler="ddim", sampling_steps=40, weights="model")
 unconditional_train = TrainConfig()
 unconditional_inference = InferenceConfig()
+drifting_config = DriftingConfig()
 
 
 def main():
+    if task == "drifting":
+        from diffusionpack.drifting.runner import run_drifting
+        return run_drifting(drifting_config, action)
     if task == "prediction" and action == "train":
         from diffusionpack.main.train_prediction import train_prediction
         return train_prediction(prediction_train)
@@ -33,7 +38,7 @@ def main():
     if task == "unconditional" and action == "inference":
         from diffusionpack.main.inference import run_inference
         return run_inference(unconditional_inference)
-    raise ValueError("Choose unconditional, restore or prediction, and train or inference")
+    raise ValueError("Choose drifting, unconditional, restore or prediction and a valid action")
 
 
 if __name__ == "__main__":
