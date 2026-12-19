@@ -2,11 +2,11 @@
 
 ## Abstract
 
-diffusionPack is a PyTorch package for developing and studying diffusion-based generative models. It implements Denoising Diffusion Probabilistic Models (DDPM) and DDIM sampling, and aims to provide reusable implementations for unconditional and conditional generation, reducing the need to rebuild baselines for each research project. Later work will cover [Drifting Models](https://arxiv.org/abs/2602.04770).
+diffusionPack is a PyTorch package for developing and studying diffusion-based generative models. It implements Denoising Diffusion Probabilistic Models (DDPM) and DDIM sampling, and aims to provide reusable implementations for unconditional and conditional generation, reducing the need to rebuild baselines for each research project. It also includes a basic implementation of [Drifting Models](https://arxiv.org/abs/2602.04770).
 
 ## Implementation Principles
 
-The implementations follow original research papers and the released code where available. The project covers DDPM and DDIM, conditional restoration and prediction, and Drifting Models (plan).
+The implementations follow original research papers and the released code where available. The project covers DDPM and DDIM, conditional restoration and prediction, and Drifting Models.
 
 I have verified the current diffusion implementations against these mathematical formulations within the scope of my understanding. I intended as research baselines for conditional generation, time-series generation(etc. forecasting), and the development of new diffusion methods. The priority is implementing the methods described in the original papers.
 
@@ -28,8 +28,6 @@ I have verified the current diffusion implementations against these mathematical
 | Prediction | Forecast future spatial maps from past observations | Historical maps |
 
 All three tasks support DDPM and DDIM sampling. The SCRD backbone currently uses DDPM only.
-
-*Planned: Drifting Models.*
 
 The following samples were generated using the light DDPM model on an NVIDIA RTX 3060.
 
