@@ -27,8 +27,6 @@ I have verified the current diffusion implementations against these mathematical
 | Restoration | Recover clean images from degraded images | Degraded images |
 | Prediction | Forecast future spatial maps from past observations | Historical maps |
 
-All three tasks support DDPM and DDIM sampling. The SCRD backbone currently uses DDPM only.
-
 The following samples were generated using the light DDPM model on an NVIDIA RTX 3060.
 
 [![Unconditional DDPM Light samples](examples/light/grid.png)](examples/light)
@@ -54,7 +52,7 @@ git clone https://github.com/Pogjunan/diffusionPack.git
 cd diffusionPack
 ```
 
-Install the dependencies listed in [setup.py](setup.py) in your Python environment before running the examples. Edit the shared diffusion schedule in [config.py](diffusionpack/config.py):
+Install the dependencies listed in [setup.py](setup.py) in your Python environment before running the examples. Edit the diffusion's variance schedule and some settings in [config.py](diffusionpack/config.py):
 
 ```python
 num_diff_steps = 1000
