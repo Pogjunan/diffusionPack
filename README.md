@@ -150,7 +150,7 @@ Ground truth (GT), AC U-Net, `SM-Diff*` (single prediction), and SM-Diff (8-samp
 | +90 min | 0.0565 | **53.51** | **0.0447** | 129.38 |
 | +120 min | 0.0708 | **79.58** | **0.0486** | 174.27 |
 
-Test results from the manuscript (Table I). `SM-Diff*` denotes one prediction with refinement; SM-Diff averages 8 predictions. Ensembling lowers MSE but raises FID relative to single-sample predictions. SM-Diff source code and original SSI data are not released.
+Test results from the manuscript (Table I). `SM-Diff*` denotes one prediction with refinement. SM-Diff averages 8 predictions(Monte Carlo Sampling . Ensembling lowers MSE but raises FID relative to single-sample predictions. SM-Diff source code and original SSI data are not released.
 
 **SCRD** ([Li et al., 2024](https://doi.org/10.1109/LGRS.2024.3486112)) — [Source code](diffusionpack/scrd/) (work in progress). Prediction results: **-** · FID: **-**.
 
